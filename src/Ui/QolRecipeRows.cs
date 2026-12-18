@@ -43,22 +43,27 @@ namespace EMI
                 return;
             }
 
+            // QoL 1.1.9 在原六参数后追加 ingredientMatch，行和配方仍是 __1、__2。
+            Type[] bulk = { typeof(PlayerCamera), typeof(GameObject), typeof(Recipe), typeof(int), typeof(Color), typeof(Color) };
             _hasHooks = InstallHook(harmony, qolAssembly, "QoL_Unknown.CraftingModule", "SetUpRecipeRow",
-                new[] { typeof(PlayerCamera), typeof(GameObject), typeof(Recipe), typeof(int), typeof(Color), typeof(Color) },
-                postfix: nameof(BulkRowPostfix));
+                bulk.Append(typeof(bool)).ToArray(), fallback: bulk, postfix: nameof(BulkRowPostfix));
             _hasHooks |= InstallHook(harmony, qolAssembly, "QoL_Unknown.RecipeFilterPatch", "RebuildRecipeList",
                 new[] { typeof(PlayerCamera), typeof(Item) }, transpiler: nameof(FilterRowsTranspiler));
         }
 
         private static bool InstallHook(
             Harmony harmony, Assembly assembly, string typeName, string methodName, Type[] parameters,
-            string postfix = null, string transpiler = null)
+            Type[] fallback = null, string postfix = null, string transpiler = null)
         {
             try
             {
-                MethodInfo target = assembly.GetType(typeName)?.GetMethod(methodName,
-                    BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
-                    null, parameters, null);
+                const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+                Type type = assembly.GetType(typeName, true);
+                MethodInfo target = type.GetMethod(methodName, flags, null, parameters, null);
+                if (target == null && fallback != null)
+                {
+                    target = type.GetMethod(methodName, flags, null, fallback, null);
+                }
                 if (target == null || target.ReturnType != typeof(void))
                 {
                     throw new MissingMethodException(typeName, methodName);

@@ -22,8 +22,10 @@ namespace EMI
         {
             public Recipe Recipe;
             public RectTransform RectTransform;
+            public Image Background;
             public Image Overlay;
             public Image Accent;
+            public Color OriginalBackground;
             public int OriginalOrder;
         }
 
@@ -36,7 +38,6 @@ namespace EMI
             new Color(0.36f, 0.68f, 0.88f, 1f);
 
         private readonly List<RowBinding> _rows = new List<RowBinding>();
-        private bool _reorderRows;
         private readonly HashSet<int> _readyTreeRecipes = new HashSet<int>();
         private readonly HashSet<int> _readyLeafRecipes = new HashSet<int>();
 
@@ -46,86 +47,131 @@ namespace EMI
         private readonly Dictionary<Recipe, bool> _availability =
             new Dictionary<Recipe, bool>();
 
-        /// <summary>原版按顺序绑定，QoL 按实际写入每行的配方绑定。</summary>
-        public void Bind(
-            IReadOnlyList<GameObject> rows,
-            IReadOnlyList<Recipe> vanillaOrder,
-            IReadOnlyDictionary<GameObject, Recipe> capturedRows)
+        /// <summary>
+        /// 将配方绑定到 PlayerCamera.RefreshRecipeList 创建的界面行。
+        /// 两个列表必须保持相同的顺序；该顺序由 RecipeListOrdering 负责复现。
+        /// </summary>
+        public void Bind(IReadOnlyList<Recipe> recipes, IReadOnlyList<GameObject> rows)
         {
+<<<<<<< HEAD
             foreach (RowBinding binding in _rows)
             {
-                if (binding.Overlay != null) binding.Overlay.color = Color.clear;
-                if (binding.Accent != null) binding.Accent.color = Color.clear;
+                HideHighlight(binding);
             }
+=======
+>>>>>>> parent of cfb94ed (v1.1.1)
             _rows.Clear();
-            _reorderRows = vanillaOrder != null;
-            if (rows == null || (vanillaOrder == null && capturedRows == null))
+            if (recipes == null || rows == null)
             {
                 return;
             }
 
-            if (vanillaOrder != null && vanillaOrder.Count != rows.Count)
+            int count = Math.Min(recipes.Count, rows.Count);
+            if (recipes.Count != rows.Count)
             {
                 EmiPlugin.Log?.LogWarning(
-                    $"[EMI] Recipe row binding count mismatch. Recipes={vanillaOrder.Count}, Rows={rows.Count}");
-                return;
+                    $"[EMI] Recipe row binding count mismatch. Recipes={recipes.Count}, Rows={rows.Count}");
             }
 
-            for (int index = 0; index < rows.Count; index++)
+            for (int index = 0; index < count; index++)
             {
                 GameObject row = rows[index];
-                if (row == null || !(row.transform is RectTransform rectTransform))
+                if (row == null)
                 {
                     continue;
                 }
 
-                Recipe recipe;
-                if (vanillaOrder != null)
-                {
-                    recipe = vanillaOrder[index];
-                }
-                else if (!capturedRows.TryGetValue(row, out recipe))
+                Image background = row.GetComponent<Image>();
+                RectTransform rectTransform = row.GetComponent<RectTransform>();
+                if (background == null || rectTransform == null)
                 {
                     continue;
                 }
 
-                // 配方名称、智力和图标的索引保持不变。QoL 重用行时也重用同一套装饰。
-                Image overlay = FindDecoration(row, "EMIReadyOverlay");
-                if (overlay == null)
-                {
-                    overlay = UiFactory.CreatePanel("EMIReadyOverlay", row.transform, Color.clear);
-                    overlay.raycastTarget = false;
-                    UiFactory.Stretch(overlay.rectTransform);
-                }
+<<<<<<< HEAD
+=======
+                // 装饰层不接收射线，点击仍由原版 Button 处理，避免遮挡原版交互。
+                Image accent = UiFactory.CreatePanel(
+                    "EMIReadyAccent",
+                    row.transform,
+                    Color.clear);
+                accent.raycastTarget = false;
+                UiFactory.Anchor(
+                    accent.rectTransform,
+                    new Vector2(0f, 0.5f),
+                    new Vector2(0f, 0.5f),
+                    new Vector2(4f, 0f),
+                    new Vector2(7f, 54f));
 
-                Image accent = FindDecoration(row, "EMIReadyAccent");
-                if (accent == null)
-                {
-                    accent = UiFactory.CreatePanel("EMIReadyAccent", row.transform, Color.clear);
-                    accent.raycastTarget = false;
-                    UiFactory.Anchor(accent.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                        new Vector2(4f, 0f), new Vector2(7f, 54f));
-                }
+                Image overlay = UiFactory.CreatePanel(
+                    "EMIReadyOverlay",
+                    row.transform,
+                    Color.clear);
+                overlay.raycastTarget = false;
+                UiFactory.Stretch(overlay.rectTransform);
+                overlay.transform.SetAsFirstSibling();
 
+>>>>>>> parent of cfb94ed (v1.1.1)
                 _rows.Add(new RowBinding
                 {
-                    Recipe = recipe,
+                    Recipe = recipes[index],
                     RectTransform = rectTransform,
+<<<<<<< HEAD
+=======
+                    Background = background,
                     Overlay = overlay,
                     Accent = accent,
+                    OriginalBackground = background.color,
+>>>>>>> parent of cfb94ed (v1.1.1)
                     OriginalOrder = index
                 });
             }
 
+            // 即使可制作集合未变，QoL 也可能在本次刷新中清除了旧装饰。
             Apply();
         }
 
-        private static Image FindDecoration(GameObject row, string name)
+<<<<<<< HEAD
+        private static Image GetOrCreateDecoration(RectTransform row, string name)
         {
-            Transform child = row.transform.Find(name);
-            return child != null ? child.GetComponent<Image>() : null;
+            Transform child = row.Find(name);
+            if (child != null)
+            {
+                return child.GetComponent<Image>();
+            }
+
+            // 只追加子节点，保留名称、智力和图标的原始索引。
+            Image image = UiFactory.CreatePanel(name, row, Color.clear);
+            image.raycastTarget = false;
+            return image;
         }
 
+        private static void ShowHighlight(RowBinding binding, Color highlight)
+        {
+            if (binding.Overlay == null)
+            {
+                binding.Overlay = GetOrCreateDecoration(binding.RectTransform, "EMIReadyOverlay");
+                UiFactory.Stretch(binding.Overlay.rectTransform);
+            }
+            if (binding.Accent == null)
+            {
+                binding.Accent = GetOrCreateDecoration(binding.RectTransform, "EMIReadyAccent");
+                UiFactory.Anchor(binding.Accent.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(4f, 0f), new Vector2(7f, 54f));
+            }
+
+            binding.Overlay.color = new Color(highlight.r, highlight.g, highlight.b, 0.34f);
+            binding.Accent.color = highlight;
+        }
+
+        private static void HideHighlight(RowBinding binding)
+        {
+            if (binding.Overlay != null) binding.Overlay.color = Color.clear;
+            if (binding.Accent != null) binding.Accent.color = Color.clear;
+        }
+
+=======
+>>>>>>> parent of cfb94ed (v1.1.1)
         /// <summary>
         /// 重新计算规划中的哪些配方当前可制作。
         /// 仅当两类高亮集合发生变化时才重新排序，避免无意义地改动原版列表。
@@ -202,41 +248,62 @@ namespace EMI
 
         private void Apply()
         {
-            if (_reorderRows)
+            _rows.Sort((left, right) =>
             {
-                _rows.Sort((left, right) =>
-                {
-                    int priority = GetPriority(left.Recipe).CompareTo(GetPriority(right.Recipe));
-                    return priority != 0
-                        ? priority
-                        : left.OriginalOrder.CompareTo(right.OriginalOrder);
-                });
-            }
+                int priority = GetPriority(left.Recipe).CompareTo(GetPriority(right.Recipe));
+                return priority != 0
+                    ? priority
+                    : left.OriginalOrder.CompareTo(right.OriginalOrder);
+            });
 
             for (int index = 0; index < _rows.Count; index++)
             {
                 RowBinding binding = _rows[index];
-                if (binding.RectTransform == null || binding.Overlay == null || binding.Accent == null)
+<<<<<<< HEAD
+                if (binding.RectTransform == null)
+=======
+                if (binding.RectTransform == null || binding.Background == null ||
+                    binding.Overlay == null || binding.Accent == null)
+>>>>>>> parent of cfb94ed (v1.1.1)
                 {
                     continue;
                 }
 
-                HighlightPriority priority = GetPriority(binding.Recipe);
-                bool highlighted = priority != HighlightPriority.Normal;
-                Color highlight = priority == HighlightPriority.RequiredTreeStep
-                    ? RequiredStepColor
-                    : LeafProducerColor;
-
+<<<<<<< HEAD
                 if (_reorderRows)
                 {
                     Vector2 position = binding.RectTransform.anchoredPosition;
                     position.y = -index * RecipeRowHeight;
                     binding.RectTransform.anchoredPosition = position;
                 }
+
+                HighlightPriority priority = GetPriority(binding.Recipe);
+                if (priority == HighlightPriority.Normal)
+                {
+                    HideHighlight(binding);
+                    continue;
+                }
+
+                ShowHighlight(binding, priority == HighlightPriority.RequiredTreeStep
+                    ? RequiredStepColor
+                    : LeafProducerColor);
+=======
+                HighlightPriority priority = GetPriority(binding.Recipe);
+                bool highlighted = priority != HighlightPriority.Normal;
+                Color highlight = priority == HighlightPriority.RequiredTreeStep
+                    ? RequiredStepColor
+                    : LeafProducerColor;
+
+                // 原版通过坐标而非布局组件排列配方行，因此 EMI 排序时也必须更新 Y 坐标。
+                Vector2 position = binding.RectTransform.anchoredPosition;
+                position.y = -index * RecipeRowHeight;
+                binding.RectTransform.anchoredPosition = position;
+                binding.Background.color = binding.OriginalBackground;
                 binding.Overlay.color = highlighted
                     ? new Color(highlight.r, highlight.g, highlight.b, 0.34f)
                     : Color.clear;
                 binding.Accent.color = highlighted ? highlight : Color.clear;
+>>>>>>> parent of cfb94ed (v1.1.1)
             }
         }
 

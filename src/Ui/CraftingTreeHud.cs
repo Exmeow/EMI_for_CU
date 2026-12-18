@@ -215,16 +215,15 @@ namespace EMI
 
         public void HandleRecipeListRefreshed(
             PlayerCamera player,
-            IReadOnlyList<GameObject> rows,
-            IReadOnlyList<Recipe> vanillaOrder,
-            IReadOnlyDictionary<GameObject, Recipe> capturedRows)
+            IReadOnlyList<Recipe> recipes,
+            IReadOnlyList<GameObject> rows)
         {
-            if (player == null || player != _player)
+            if (player == null || player != _player || recipes == null || rows == null)
             {
                 return;
             }
 
-            _recipeHighlighter.Bind(rows, vanillaOrder, capturedRows);
+            _recipeHighlighter.Bind(recipes, rows);
         }
 
         private void CreateInterface()
